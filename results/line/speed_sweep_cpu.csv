@@ -1,0 +1,5 @@
+device,belt_speed_m_per_min,frame_period_ms,frames,inspected,missed_deadlines,deadline_met,first_fault_s,rejected,fail_safe_rejects,missed_defects,false_rejects,defective_frames,response_p95_ms,queue_wait_max_ms,throughput_frames_per_s
+cpu,0.5,7680.0,380,380,0,True,,160,0,50,50,160,4290.000000000077,0.0,0.12707330123060462
+cpu,0.8,4800.0,380,380,0,True,,160,0,50,50,160,4290.00000000002,0.0,0.20331728196896737
+cpu,1.0,3840.0,380,71,309,False,308.63,338,309,8,186,160,30488.00000000003,32139.999999999985,0.25414660246120924
+cpu,2.0,1920.0,380,6,374,False,29.51,375,374,0,215,160,15298.000000000002,16055.999999999984,0.5082932049224185

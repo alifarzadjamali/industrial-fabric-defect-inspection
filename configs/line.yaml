@@ -1,0 +1,19 @@
+# Inline reject-station simulation. Geometry values are assumptions for a
+# line-scan camera; AITEX does not publish the physical pixel size.
+evaluation_dir: results/evaluation/enhanced_v2_seed42
+latency_file: results/line/latency.json
+output_dir: results/line
+geometry:
+  pixel_pitch_mm: 0.25        # web travel per scan line
+  frame_lines: 256            # AITEX image height: one frame = 64 mm of web
+  camera_to_actuator_mm: 600
+station:
+  scan_time_s: 0.002
+  actuator_response_s: 0.010
+passes: 10                    # holdout replayed end to end this many times
+seed: 42
+belt_speeds_m_per_min: [5, 10, 15, 20, 22, 24, 26, 30, 40, 60]
+cpu_belt_speeds_m_per_min: [0.5, 0.8, 1.0, 2.0]
+policy:
+  miss_costs: [1, 5, 20]       # cost of a missed defect, in units of one false reject
+  prevalences: [sample, 0.05]  # "sample" = defect rate of the validation split

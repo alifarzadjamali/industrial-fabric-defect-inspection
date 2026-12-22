@@ -1,0 +1,38 @@
+{
+  "frozen_threshold": 4.482269287109375e-05,
+  "frozen_threshold_on_holdout": {
+    "threshold": 4.482269287109375e-05,
+    "misses": 5,
+    "false_rejects": 5,
+    "miss_rate": 0.3125,
+    "false_reject_rate": 0.22727272727272727,
+    "expected_cost": 0.2631578947368421
+  },
+  "geometry": {
+    "pixel_pitch_mm": 0.25,
+    "frame_lines": 256,
+    "camera_to_actuator_mm": 600
+  },
+  "station": {
+    "scan_time_s": 0.002,
+    "actuator_response_s": 0.01
+  },
+  "passes": 10,
+  "frames_per_pass": 38,
+  "devices": {
+    "cuda": {
+      "frame_p50_ms": 150.41679999558255,
+      "frame_max_ms": 156.97599994018674,
+      "max_sustained_speed_at_p50_m_per_min": 25.52906324368537,
+      "max_sustained_speed_at_max_m_per_min": 24.462338201146494,
+      "highest_simulated_speed_without_fault_m_per_min": 24.0
+    },
+    "cpu": {
+      "frame_p50_ms": 4224.476000003051,
+      "frame_max_ms": 4289.806299959309,
+      "max_sustained_speed_at_p50_m_per_min": 0.9089884757298247,
+      "max_sustained_speed_at_max_m_per_min": 0.8951453122805157,
+      "highest_simulated_speed_without_fault_m_per_min": 0.8
+    }
+  }
+}
