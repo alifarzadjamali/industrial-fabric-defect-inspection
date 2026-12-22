@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an inline reject-station simulation (conveyor, scan-cycle station, delay-compensated
+  actuator, deadline faults, cost-based threshold policy) with measured inference latency.
 - Avoided redundant copies when training or inference tiles already match the requested size.
 - Reused inference buffers while weighting and normalizing reconstructed probability maps.
 - Computed epoch metrics directly from logits to avoid an extra sigmoid tensor per batch.

@@ -177,6 +177,104 @@ src/fabric_inspection/   Data, model, training, inference, and evaluation code
 tests/                   Focused unit tests for the pipeline
 ```
 
+## From model to line
+
+`src/fabric_inspection/line/` connects the frozen enhanced model to a simulated production
+line: a fabric web on a conveyor, a line-scan camera, an inspection station that runs like a PLC
+task, and a reject actuator (a marker or diverter) further down the belt.
+
+```mermaid
+flowchart LR
+    W[Fabric web<br/>belt speed v] --> C[Line-scan camera<br/>256 lines = 1 frame]
+    C -- frame complete --> Q[Frame queue]
+    Q --> M[U-Net + tiling<br/>largest defect component]
+    M -- score --> P{score ≥ threshold?}
+    P -- yes --> A[Reject actuator<br/>600 mm downstream]
+    P -- no --> PASS[Pass]
+    WD[Deadline watchdog] -. late decision .-> F[FAULT: fail-safe reject<br/>+ line stop]
+```
+
+**Station states.** Every 2 ms scan the station reads frame-complete signals and inference
+results, then sets its outputs. The state is `FAULT` if a fault is latched, else `REJECT` while
+the actuator output is on, else `INSPECT` while a frame is queued or being inferred, else `IDLE`.
+
+**Delay compensation.** A rejected frame reaches the actuator `d / v` seconds after it leaves the
+camera (`d` = 600 mm). The on command is sent one actuator response time (10 ms) earlier and is
+rounded down to a scan; the off command is rounded up. Tests check that the marked web always
+covers the whole frame and overshoots by at most one scan of travel on each side.
+
+**Deadlines.** A frame's decision must be ready by the scan that would switch the actuator on for
+it. If it is not, the frame is rejected fail-safe (it was never inspected), the station latches
+`FAULT` and raises its line-stop output until an operator reset.
+
+### Timing budget
+
+The model has to keep up with the belt. Inference time per full 4096 x 256 frame (189 tiles of
+128 px with 64 px overlap, network input 256 px, fp16 on GPU) was measured with
+`scripts/benchmark_line_latency.py`, including the threshold and connected-component step:
+
+| Device | Frame p50 | Frame max | Per tile | Max sustained belt speed |
+| --- | ---: | ---: | ---: | ---: |
+| RTX 5070 Ti | 150.4 ms | 157.0 ms | 0.80 ms | 24.5 m/min |
+| CPU (same PC) | 4224 ms | 4290 ms | 22.3 ms | 0.9 m/min |
+
+The speed limit is frame length over the worst measured frame time. With an assumed 0.25 mm of
+web per scan line, one frame is 64 mm long. The simulation replays the 38-image final holdout ten
+times (380 frames) at each belt speed:
+
+| Belt speed (GPU) | Frame period | Inspected | Missed deadlines | Missed defects | False rejects |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 m/min | 192 ms | 380 | 0 | 50 | 50 |
+| 24 m/min | 160 ms | 380 | 0 | 50 | 50 |
+| 26 m/min | 148 ms | 259 | 121 | 32 | 101 |
+| 30 m/min | 128 ms | 39 | 341 | 5 | 202 |
+
+Up to 24 m/min the line makes exactly the offline decisions (5 missed defects and 5 false rejects
+per pass, as in the final-holdout table). At 26 m/min the frame queue grows until frames miss
+their deadline; fail-safe rejects then hide misses but scrap good fabric. The model's scores are
+replayed from `results/evaluation/enhanced_v2_seed42/final_test_per_image.csv`, because the
+checkpoint and images are not in Git; the measured latencies come from the same architecture and
+tiling, which do not depend on the trained weights.
+
+### Choosing the operating point
+
+The reject threshold trades missed defects against false rejects. Its expected cost per frame is
+`c_miss · p · miss_rate + c_false · (1 − p) · false_reject_rate`, where `p` is the defect rate on
+the line. Thresholds are chosen on the validation split and then applied to the holdout:
+
+| Miss cost (× false reject) | Defect rate p | Validation miss / false reject | Holdout misses | Holdout false rejects |
+| ---: | ---: | --- | ---: | ---: |
+| 1 | 0.43 (split) | 0.19 / 0.14 | 5 / 16 | 5 / 22 |
+| 20 | 0.43 (split) | 0.00 / 1.00 | 0 / 16 | 22 / 22 |
+| 1 | 0.05 | 0.81 / 0.00 | 10 / 16 | 0 / 22 |
+| 5 and 20 | 0.05 | 0.19 / 0.14 | 5 / 16 | 5 / 22 |
+
+The frozen threshold from the evaluation is the cost-optimal choice for most settings. At the
+extremes, the 37-image validation split cannot separate the classes well enough, so the optimum
+collapses to "reject everything" or "reject almost nothing". A production threshold needs far more
+validation frames from the target line, at its real defect rate.
+
+### What a PLC handshake would look like
+
+On a real line the station would exchange these signals with the line PLC: inputs for
+encoder position (instead of time), frame trigger, line running and fault reset; outputs for
+reject, line stop, station ready and a heartbeat bit that toggles every scan so the PLC can detect
+a hung inspection PC. Rejections would be tracked by encoder counts in a shift register, so belt
+speed changes do not shift the mark.
+
+### Limits
+
+This is a simulation. There is no PLC, no real camera, no encoder and no actuator hardware. The
+pixel pitch and actuator distance are assumptions in `configs/line.yaml`, and the latency was
+measured on one development PC. Reproduce with:
+
+```powershell
+python scripts/benchmark_line_latency.py
+python scripts/simulate_line.py --config configs/line.yaml
+```
+
+Results are in [`results/line/`](results/line/).
+
 ## Is it ready for a factory line?
 
 Not yet. On the clean final holdout, the model still misses 5 of 16 defective images and produces
@@ -184,8 +282,9 @@ Not yet. On the clean final holdout, the model still misses 5 of 16 defective im
 looms, cameras, lighting, fabric lots, line speeds, and defect policies.
 
 Next, collect images from the intended production setup, keep fabric lots separate during
-evaluation, label more small defects, measure throughput, and choose an operating threshold based
-on the real cost of missed defects and false stops. In its current
+evaluation, label more small defects, and choose an operating threshold based on the real cost of missed
+defects and false stops (see [From model to line](#from-model-to-line) for the method and the
+measured timing budget). In its current
 form, the system is best viewed as a strong research or portfolio project and a promising
 human-in-the-loop inspection aid.
 
@@ -198,6 +297,7 @@ human-in-the-loop inspection aid.
 - [Error and robustness analysis](docs/error_robustness_analysis.md)
 - [Enhanced validation results](docs/enhanced_validation_results.md)
 - [Enhanced final results](docs/enhanced_final_results.md)
+- [Inline reject-station simulation](results/line/simulation.json)
 
 For the recommended reading order, start with the dataset audit, then review
 the evaluation protocol and final results. The [contributor guide](CONTRIBUTING.md)
