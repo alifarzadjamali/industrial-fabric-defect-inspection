@@ -1,0 +1,82 @@
+{
+  "frame_shape": [
+    256,
+    4096
+  ],
+  "tiling": {
+    "image_size": 256,
+    "tile_size": 128,
+    "overlap": 64,
+    "batch_size": 24,
+    "mixed_precision": true
+  },
+  "model": "ResNet18UNet (enhanced_v2 architecture, untrained weights)",
+  "torch": "2.14.0+cu130",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+  "devices": {
+    "cuda": {
+      "runs": 30,
+      "tiles_per_frame": 189,
+      "frame_mean_ms": 150.90198332909495,
+      "frame_p50_ms": 150.41679999558255,
+      "frame_p95_ms": 154.55670496448874,
+      "frame_max_ms": 156.97599994018674,
+      "tile_mean_ms": 0.7984231922174336,
+      "samples_ms": [
+        149.973,
+        149.928,
+        150.026,
+        149.039,
+        149.682,
+        152.033,
+        149.719,
+        147.8,
+        149.302,
+        152.233,
+        150.662,
+        150.934,
+        148.595,
+        149.727,
+        150.385,
+        153.295,
+        156.976,
+        154.981,
+        150.684,
+        151.611,
+        150.448,
+        148.791,
+        152.487,
+        151.266,
+        150.09,
+        147.768,
+        154.038,
+        150.629,
+        153.829,
+        150.126
+      ],
+      "name": "NVIDIA GeForce RTX 5070 Ti"
+    },
+    "cpu": {
+      "runs": 10,
+      "tiles_per_frame": 189,
+      "frame_mean_ms": 4223.619630013127,
+      "frame_p50_ms": 4224.476000003051,
+      "frame_p95_ms": 4279.271619947394,
+      "frame_max_ms": 4289.806299959309,
+      "tile_mean_ms": 22.347193809593264,
+      "samples_ms": [
+        4225.632,
+        4266.396,
+        4171.447,
+        4146.397,
+        4258.87,
+        4225.271,
+        4212.485,
+        4289.806,
+        4223.681,
+        4216.212
+      ]
+    }
+  }
+}
