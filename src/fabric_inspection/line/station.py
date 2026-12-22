@@ -14,12 +14,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 
+from fabric_inspection.line.actuator import ActuatorWindow, RejectActuator
 from fabric_inspection.line.conveyor import Frame, LineGeometry
 
 
 class StationState(str, Enum):
     IDLE = "IDLE"
     INSPECT = "INSPECT"
+    REJECT = "REJECT"
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class FrameRecord:
     score: float | None = None
     latency_s: float | None = None
     reject: bool | None = None
+    actuator: ActuatorWindow | None = None
 
 
 @dataclass
@@ -64,6 +67,7 @@ class RejectStation:
         inspector: Inspector,
         threshold: float,
         scan_time_s: float = 0.002,
+        actuator_response_s: float = 0.010,
     ) -> None:
         if scan_time_s <= 0:
             raise ValueError("Scan time must be positive")
@@ -71,6 +75,8 @@ class RejectStation:
         self.inspector = inspector
         self.threshold = threshold
         self.scan_time_s = scan_time_s
+        self.actuator_response_s = actuator_response_s
+        self.actuator = RejectActuator(geometry, scan_time_s, actuator_response_s)
         self.state = StationState.IDLE
 
     def tick_of(self, time_s: float) -> int:
@@ -79,6 +85,7 @@ class RejectStation:
         return math.ceil(time_s / self.scan_time_s - 1e-9)
 
     def run(self, frames: Sequence[Frame]) -> StationRun:
+        self.actuator = RejectActuator(self.geometry, self.scan_time_s, self.actuator_response_s)
         records = [FrameRecord(frame) for frame in frames]
         result = StationRun(records)
         if not records:
@@ -87,7 +94,7 @@ class RejectStation:
         busy: FrameRecord | None = None
         busy_until = 0.0
         next_arrival = 0
-        end_tick = self.tick_of(frames[-1].leaves_actuator_s) + 1
+        end_tick = self.tick_of(frames[-1].leaves_actuator_s) + 2
         for tick in range(end_tick + 1):
             now = tick * self.scan_time_s
             # Inputs: frame-complete signals from the camera.
@@ -100,6 +107,8 @@ class RejectStation:
             if busy is not None and now >= busy_until:
                 busy.decided_s = now
                 busy.reject = busy.score >= self.threshold
+                if busy.reject:
+                    busy.actuator = self.actuator.schedule(busy.frame)
                 busy = None
             if busy is None and queue:
                 busy = queue.popleft()
@@ -108,11 +117,14 @@ class RejectStation:
                 busy.score = inspection.score
                 busy.latency_s = inspection.latency_s
                 busy_until = now + inspection.latency_s
-            self._set_state(
-                StationState.INSPECT if busy is not None or queue else StationState.IDLE,
-                now,
-                result,
-            )
+            # Outputs. REJECT takes priority because it drives a physical output.
+            if self.actuator.output(tick):
+                state = StationState.REJECT
+            elif busy is not None or queue:
+                state = StationState.INSPECT
+            else:
+                state = StationState.IDLE
+            self._set_state(state, now, result)
             result.scans = tick + 1
         return result
 
