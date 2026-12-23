@@ -13,6 +13,13 @@ larger problem: how far can a small, reproducible vision system get toward autom
 inspection? The results are promising, but the system remains a research prototype. It is not
 ready to replace a production quality-control system.
 
+## What it shows
+
+- **Segmentation:** a U-Net with a ResNet-18 encoder and overlapping tiled inference, against a classical texture baseline.
+- **Leakage control:** splits by source image and a second, locked 38-image holdout for the improved model.
+- **From model to line:** a simulated conveyor station with a scan-cycle state machine, actuator delay compensation and a fail-safe on missed deadlines.
+- **Measured limits:** inference latency gives a maximum belt speed of 24.5 m/min on the GPU, and reject thresholds are compared by cost and defect rate.
+
 ## Example inspection results
 
 ![Enhanced model inspection examples](docs/figures/enhanced_inspection_examples.png)
